@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 from src.cli.command import Command, CommandMeta, IO
 from src.core.renderers.base import Renderer
 from src.core.services.booking import BookingService
-from src.core.validators import parse_ticket_count, validate_start_seat
+from src.core.validators import parse_ticket_count, validate_explicit_seat_list, validate_start_seat
 from src.models.context import AppContext
 from src.models.entities import Seat
-from src.core.seat_utils import parse_seat_code
+from src.core.seat_utils import parse_seat_code, parse_seat_list
 
 
 @dataclass(slots=True)
@@ -107,6 +107,7 @@ class BookCommand(Command):
             while True:
                 raw_pos = io.prompt(
                     "Enter blank to accept seat selection, or enter new seating position:\n> "
+                    "Single seat code like 'A02' or a list like 'A01, A02, A03'\n> "
                 ).strip()
                 if raw_pos == "":
                     self._svc.commit_booking(
@@ -115,6 +116,23 @@ class BookCommand(Command):
                     io.write(f"Booking id: {flow.provisional_id} confirmed.")
                     return
 
+                # Handle multi seat input
+                try:
+                    seats = parse_seat_list(raw_pos)
+                    # Check length of seats. Only run if it is not a single value. Else go to fall back single seat parsing
+                    if len(seats) != 1:
+                        validate_explicit_seat_list(ctx.theater, seats)
+                        flow.preview_seats = seats
+                        io.write("Updated selection:")
+                        io.write(
+                            self._r.seat_map(ctx.theater, preview_seats=flow.preview_seats)
+                        )
+                        continue
+                except ValueError as exc:
+                    io.write(str(exc))
+                    continue
+
+                # Fall back to single seat parsing
                 try:
                     start_seat = parse_seat_code(raw_pos)
                     validate_start_seat(ctx.theater, start_seat)

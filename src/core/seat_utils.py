@@ -62,6 +62,32 @@ def parse_seat_code(code: str) -> Seat:
 
     return Seat(row=letter, col=col)
 
+def parse_seat_list(codes: str) -> list[Seat]:
+    """Parse a comma-separated list of seat codes into a list of :class:`Seat`.
+
+    :param codes: Comma-separated seat codes (e.g., ``A01,B02,C03``). Whitespace is ignored.
+    :type codes: str
+    :return: List of parsed seats.
+    :rtype: list[Seat]
+    :raises ValueError: If any seat code is empty or malformed.
+    """
+    if not codes:
+        raise ValueError("Seat codes cannot be empty.")
+
+    seat_list = []
+
+    # Split by commas and whitespace, parse each code
+    for part in codes.split(","):
+        part = part.strip()
+        if part:
+            seat = parse_seat_code(part)
+            seat_list.append(seat)
+
+    if len(seat_list) != len(set(codes.split(","))):
+        raise ValueError("Duplicate seat codes are not allowed.")
+
+    return seat_list
+
 
 def format_seat_code(row: int, col: int) -> str:
     """Format a seat code from zero-based *row* and one-based *col*.
@@ -88,3 +114,17 @@ def seat_in_bounds(theater: Theater, seat: Seat) -> bool:
     """
     row_idx = row_letter_to_index(seat.row)
     return 0 <= row_idx < theater.rows and 1 <= seat.col <= theater.cols
+
+def seat_is_free(theater: Theater, seat: Seat) -> bool:
+    """Return whether the seat is currently unoccupied.
+
+    :param theater: Theater descriptor.
+    :type theater: Theater
+    :param seat: Seat coordinate to check.
+    :type seat: Seat
+    :return: ``True`` if the seat is free (unoccupied).
+    :rtype: bool
+    """
+    row_idx = row_letter_to_index(seat.row)
+    col_idx = seat.col - 1
+    return theater.grid[row_idx][col_idx] is None

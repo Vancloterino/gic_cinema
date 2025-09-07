@@ -4,7 +4,7 @@ import re
 from typing import Tuple
 
 from src.models.entities import Seat, Theater
-from src.core.seat_utils import seat_in_bounds
+from src.core.seat_utils import row_letter_to_index, seat_in_bounds, seat_is_free, parse_seat_code
 
 
 def parse_init_line(line: str) -> Tuple[str, int, int]:
@@ -93,3 +93,69 @@ def validate_start_seat(theater: Theater, seat: Seat) -> None:
     """
     if not seat_in_bounds(theater, seat):
         raise ValueError("Seat is out of bounds for this theater.")
+    if not seat_is_free(theater, seat):
+        raise ValueError("Seat is already occupied.")
+
+
+def validate_explicit_seat_list(theater: Theater, seats: list[Seat], expected_count: int) -> None:
+    """Validate a list of explicitly chosen seats for booking.
+
+    Each seat must be in bounds and currently free.
+
+    :param theater: Theater descriptor.
+    :type theater: Theater
+    :param seats: List of proposed seats.
+    :type seats: list[Seat]
+    :raises ValueError: If any seat is out of bounds or already taken.
+    """
+    if len(seats) != expected_count:
+        raise ValueError(f"Expected {expected_count} seats, but got {len(seats)}.")
+
+    for seat in seats:
+        if not seat_in_bounds(theater, seat):
+            raise ValueError(f"Seat {seat.code()} is out of bounds for this theater.")
+        if not seat_is_free(theater, seat):
+            raise ValueError(f"Seat {seat.code()} is already occupied.")
+
+
+def validate_no_seat_isolation(theater: Theater, selected_seats: list[Seat]) -> None:
+    """Validate that booking these seats does not isolate any single free seats.
+
+    A single free seat is considered isolated if it has occupied seats (or
+    theater boundaries) on both immediate left and right sides in the same row.
+
+    :param theater: Theater descriptor.
+    :type theater: Theater
+    :param selected_seats: List of proposed seats.
+    :type selected_seats: list[Seat]
+    :raises ValueError: If any seat would isolate a single free seat.
+    """
+
+    for s in selected_seats:
+        left_col = s.col - 1
+        right_col = s.col + 1
+        row_idx = row_letter_to_index(s.row)
+
+        for row in range(theater.rows):
+            for col in range(2, theater.cols):
+                if col == s.col and row == row_idx:
+                    left_seat_code = f"{s.row}{left_col:02d}"
+                    if seat_in_bounds(theater, parse_seat_code(left_seat_code)):
+                        if theater.grid[row][left_col - 1] is None:
+                            left = "."
+                        else: 
+                            left = "B"
+                    else:
+                        left = "B"
+
+                    right_seat_code = f"{s.row}{right_col:02d}"
+                    if seat_in_bounds(theater, parse_seat_code(right_seat_code)):
+                        if theater.grid[row][right_col - 1] is None:
+                            right = "."
+                        else:
+                            right = "B"
+                    else:
+                        right = "B"
+                if left == "." and right == ".":
+                    return True
+    return False

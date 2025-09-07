@@ -5,7 +5,10 @@ from src.core.seat_utils import (
     row_letter_to_index,
     parse_seat_code,
     format_seat_code,
+    seat_is_free,
+    parse_seat_list,
 )
+from src.models.entities import Seat
 
 
 def test_row_index_to_letter_valid() -> None:
@@ -48,3 +51,24 @@ def test_parse_seat_code_invalid(bad: str) -> None:
 def test_format_seat_code() -> None:
     assert format_seat_code(0, 1) == "A01"
     assert format_seat_code(2, 12) == "C12"
+
+
+def test_seat_is_free(theater_3x5) -> None:
+    seat1 = Seat("A", 1)
+    seat2 = Seat("B", 3)
+
+    assert seat_is_free(theater_3x5, seat1) is True
+    assert seat_is_free(theater_3x5, seat2) is True
+
+    # occupy a seat
+    theater_3x5.grid[0][0] = "GIC0001"  # A1 is now occupied
+    assert seat_is_free(theater_3x5, seat1) is False
+    assert seat_is_free(theater_3x5, seat2) is True
+
+
+def test_parse_seat_list_valid() -> None:
+    seats = parse_seat_list("A01, B02, C03")
+    assert len(seats) == 3
+    assert seats[0] == Seat("A", 1)
+    assert seats[1] == Seat("B", 2)
+    assert seats[2] == Seat("C", 3)
